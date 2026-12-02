@@ -333,7 +333,26 @@ testUnaryFn("looksLikeSecret", looksLikeSecret)([
   ["call_5481615874592116866", false],
   ["call_17189478162901892897", false],
   ["summary-1795161954974-1795162027135", false],
-  // real secrets with dashes/underscores must still be caught
+  // source file paths and camelCase identifiers with short acronyms/extensions
+  ["src/sourceCoverage.ts", false],
+  ["src/forwardedLinkPreview.test.ts", false],
+  ["src/whatsappGroups.ts", false],
+  ["src/prompt2bot.test.ts", false],
+  ["web/src/components/EventSwiper.tsx", false],
+  ["backend/src/securityAudit.test.ts", false],
+  ["backend/src/ssrfGuard.ts", false],
+  ["scripts/cleanBadEventsInDb.ts", false],
+  ["scripts/cleanF0moLinksFromDb.ts", false],
+  ["e2e/mocks/instant-ws.ts", false],
+  ["cmd/server/httpHandler.rs", false],
+  ["~/src/sourceCoverage.ts", false],
+  ["src/veryLongModuleName.d.ts", false],
+  ["src/auth/jwtVerifier.ts", false],
+  ["src/v2/userController.ts", false],
+  ["src/i18n/translations.ts", false],
+  ["formatHttpResponseBody", false],
+  ["verifyJwtAccessToken", false],
+  // real secrets with dashes/underscores/slashes must still be caught
   ["0fee62d3-16cc-4e06-8e88-a88547d668bc", true],
   ["12345678-1234-4321-8901-abcdefabcdef", true],
   [
@@ -343,6 +362,11 @@ testUnaryFn("looksLikeSecret", looksLikeSecret)([
     true,
   ],
   [["my", "api", "key", fakeToken].join("-"), true],
+  [["ghp", "16C7e42F292c6912E7710c838347Ae178B4a"].join("_"), true],
+  [["sk", "proj", "AbCdEfGhIjKlMnOpQrStUvWxYz012345"].join("-"), true],
+  [["sk", "live", "a1b2c3d4e5f6g7h8i9j0"].join("_"), true],
+  [["wJalrXUtnFEMI", "K7MDENG", "bPxRfiCYEXAMPLEKEY"].join("/"), true],
+  [["tok", "9a8b7c6d", "1e2f3a4b"].join("-"), true],
 ]);
 
 testUnaryFn(
@@ -401,6 +425,10 @@ testUnaryFn(
   [
     'read_scratch_file({"id": "call_5481615874592116866", "grep": "Attack"})',
     'read_scratch_file({"id": "call_5481615874592116866", "grep": "Attack"})',
+  ],
+  [
+    "including 7/7 new tests in src/forwardedLinkPreview.test.ts and src/sourceCoverage.ts",
+    "including 7/7 new tests in src/forwardedLinkPreview.test.ts and src/sourceCoverage.ts",
   ],
 ]);
 

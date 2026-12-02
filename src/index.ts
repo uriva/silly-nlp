@@ -528,8 +528,35 @@ const isKnownWord = (word: string): boolean =>
 const isPureCamelWord = (p: string): boolean =>
   /^[A-Z]{2,5}$/.test(p) || isWordLike(p);
 
+const isShortLowerAbbrev = (s: string): boolean => /^[a-z]{1,4}$/.test(s);
+
+const isShortAcronym = (p: string): boolean =>
+  isShortLowerAbbrev(p) || /^[A-Z][a-z]{1,3}$/.test(p);
+
+const isWordPlusDigits = (s: string): boolean =>
+  letIn(
+    /^([A-Za-z]+)(\d{1,3})$/.exec(s),
+    (m) =>
+      m
+        ? /^[A-Z][a-z]{0,3}$/.test(m[1]) ||
+          /^[a-z]{1,3}$/.test(m[1]) ||
+          /^[A-Z]{2,5}$/.test(m[1]) ||
+          (m[1].length <= 10 && isWordLike(m[1])) ||
+          /^[A-Z]{2}[a-z]{2,6}$/.test(m[1])
+        : false,
+  );
+
+const isShortTechLabel = (s: string): boolean =>
+  s.length <= 12 &&
+  !/^[0-9a-f]{6,}$/i.test(s) &&
+  (isWordPlusDigits(s) ||
+    /^[A-Za-z]\d{1,2}[a-z]{1,3}$/.test(s) ||
+    /^[A-Za-z][a-z]{1,6}\d[a-z]{2,6}$/.test(s));
+
 const isAuxCamelPart = (p: string): boolean =>
-  /^[AEIOU]$/.test(p) || /^[A-Za-z]{1,6}\d{1,3}$/.test(p);
+  /^[A-Z]$/.test(p) || isShortAcronym(p) || isShortTechLabel(p);
+
+const isLongWord = (p: string): boolean => p.length >= 3 && isWordLike(p);
 
 const isCamelCaseIdentifier = (token: string): boolean => {
   if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(token)) return false;
@@ -543,9 +570,16 @@ const isCamelCaseIdentifier = (token: string): boolean => {
     return false;
   }
   const pureCount = parts.filter(isPureCamelWord).length;
-  const longWordCount = parts.filter((p) => p.length >= 3 && isWordLike(p))
-    .length;
-  return longWordCount >= 2 && pureCount >= parts.length - 2;
+  const auxCount = parts.length - pureCount;
+  const allCapsCount = parts.filter((p) => /^[A-Z]{2,5}$/.test(p)).length;
+  if (allCapsCount > 1) return false;
+  const wordChars = parts.filter(isLongWord).reduce((n, p) => n + p.length, 0);
+  if (wordChars < token.length * 0.5) return false;
+  if (parts.length === 2) {
+    return parts.some((p) => p.length >= 4 && isWordLike(p)) && auxCount === 1;
+  }
+  const longWordCount = parts.filter(isLongWord).length;
+  return longWordCount >= 2 && auxCount <= 2;
 };
 
 const isSlugWord = (s: string): boolean =>
@@ -559,28 +593,36 @@ const isUuid = (token: string): boolean =>
 const isLongRandomSegment = (s: string): boolean =>
   s.length >= 12 && (characterClasses(s) >= 2 || /^[0-9a-f]{12,}$/i.test(s));
 
-// A human-readable slug (e.g. `p2b-social-media-scraper`,
-// `DEAD_Night_and_the_DEAD_Ruck`, or `call_5481615874592116866`) is a run of
-// dictionary words and/or pure-decimal IDs joined by separators. Real secrets
-// are random, so their separated parts contain high-entropy alphanumeric/hex
-// segments rather than dictionary words or plain decimal counters.
+// A human-readable slug or file path (e.g. `p2b-social-media-scraper`,
+// `src/forwardedLinkPreview.test.ts`, `DEAD_Night_and_the_DEAD_Ruck`, or
+// `call_5481615874592116866`) is a run of dictionary words, short lowercase
+// abbreviations/extensions, and/or pure-decimal IDs joined by separators. Real
+// secrets are random, so their separated parts contain high-entropy
+// alphanumeric/hex segments rather than dictionary words or plain counters.
 const dictionarySlug = (token: string): boolean => {
   if (token.includes("+") || isUuid(token)) return false;
   if (isKnownWord(token) || isCamelCaseIdentifier(token)) return true;
+  const normalized = token.startsWith("~/") ? token.slice(2) : token;
   return letIn(
-    token.split(/[-_.:/]+/).filter((s) => s.length > 0),
+    normalized.split(/[-_.:/]+/).filter((s) => s.length > 0),
     (segments) => {
       if (segments.length < 2) return false;
       const wordCount = segments.filter(isSlugWord).length;
       if (wordCount === 0) return false;
       const nonWordOrNumeric = segments.filter(
-        (s) => !isSlugWord(s) && !isNumericSegment(s),
+        (s) => !isSlugWord(s) && !isNumericSegment(s) && !isShortLowerAbbrev(s),
       );
       if (nonWordOrNumeric.length === 0) return true;
-      return (
-        wordCount >= 2 &&
+      if (
         nonWordOrNumeric.length === 1 &&
         !isLongRandomSegment(nonWordOrNumeric[0])
+      ) {
+        return wordCount >= 2 || isShortTechLabel(nonWordOrNumeric[0]);
+      }
+      return (
+        wordCount >= 2 &&
+        nonWordOrNumeric.length <= 2 &&
+        nonWordOrNumeric.every(isShortTechLabel)
       );
     },
   );
