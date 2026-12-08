@@ -206,27 +206,16 @@ const removeNonSemanticDifferences: (s: string) => string = pipe(
   replace(/\bthe\b\s*/g, ""),
 );
 
-export const approximateSemanticEquality = (x: string, y: string): boolean =>
-  letIn(
-    {
-      xSimple: removeNonSemanticDifferences(x),
-      ySimple: removeNonSemanticDifferences(y),
-    },
-    ({ xSimple, ySimple }) =>
-      letIn(
-        xSimple.length >= ySimple.length
-          ? [xSimple, ySimple]
-          : [ySimple, xSimple],
-        ([longer, shorter]) =>
-          nonempty(
-            fuzzySearch(
-              longer,
-              shorter,
-              Math.round(0.2 * shorter.length),
-            ),
-          ),
-      ),
+export const approximateSemanticEquality = (x: string, y: string): boolean => {
+  const xSimple = removeNonSemanticDifferences(x);
+  const ySimple = removeNonSemanticDifferences(y);
+  const [longer, shorter] = xSimple.length >= ySimple.length
+    ? [xSimple, ySimple]
+    : [ySimple, xSimple];
+  return nonempty(
+    fuzzySearch(longer, shorter, Math.round(0.2 * shorter.length)),
   );
+};
 
 export const isStopWord: (word: string) => boolean = pipe(
   simplify,
@@ -460,14 +449,13 @@ export const triggerByText: <T extends number | string | symbol>(
       ),
   )(x);
 
-export const telegramHandlesInText = (x: string): string[] =>
-  letIn(
-    regExpOr(
-      /.*\B@((?=\w{5,32}\b)[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*).*/,
-      /t.me\/(\w{4,})/,
-    ).exec(x),
-    (match) => match?.[1] ? [match[1]] : [],
-  );
+export const telegramHandlesInText = (x: string): string[] => {
+  const match = regExpOr(
+    /.*\B@((?=\w{5,32}\b)[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*).*/,
+    /t.me\/(\w{4,})/,
+  ).exec(x);
+  return match?.[1] ? [match[1]] : [];
+};
 
 const minSecretLength = 20;
 
@@ -591,28 +579,24 @@ const dictionarySlug = (token: string): boolean => {
   if (token.includes("+") || isUuid(token)) return false;
   if (isKnownWord(token) || isCamelCaseIdentifier(token)) return true;
   const normalized = token.startsWith("~/") ? token.slice(2) : token;
-  return letIn(
-    normalized.split(/[-_.:/]+/).filter((s) => s.length > 0),
-    (segments) => {
-      if (segments.length < 2) return false;
-      const wordCount = segments.filter(isSlugWord).length;
-      if (wordCount === 0) return false;
-      const nonWordOrNumeric = segments.filter(
-        (s) => !isSlugWord(s) && !isNumericSegment(s) && !isShortLowerAbbrev(s),
-      );
-      if (nonWordOrNumeric.length === 0) return true;
-      if (
-        nonWordOrNumeric.length === 1 &&
-        !isLongRandomSegment(nonWordOrNumeric[0])
-      ) {
-        return wordCount >= 2 || isShortTechLabel(nonWordOrNumeric[0]);
-      }
-      return (
-        wordCount >= 2 &&
-        nonWordOrNumeric.length <= 2 &&
-        nonWordOrNumeric.every(isShortTechLabel)
-      );
-    },
+  const segments = normalized.split(/[-_.:/]+/).filter((s) => s.length > 0);
+  if (segments.length < 2) return false;
+  const wordCount = segments.filter(isSlugWord).length;
+  if (wordCount === 0) return false;
+  const nonWordOrNumeric = segments.filter(
+    (s) => !isSlugWord(s) && !isNumericSegment(s) && !isShortLowerAbbrev(s),
+  );
+  if (nonWordOrNumeric.length === 0) return true;
+  if (
+    nonWordOrNumeric.length === 1 &&
+    !isLongRandomSegment(nonWordOrNumeric[0])
+  ) {
+    return wordCount >= 2 || isShortTechLabel(nonWordOrNumeric[0]);
+  }
+  return (
+    wordCount >= 2 &&
+    nonWordOrNumeric.length <= 2 &&
+    nonWordOrNumeric.every(isShortTechLabel)
   );
 };
 
@@ -650,16 +634,14 @@ const urlSpanPattern =
 const overlaps = (a: FuzzyMatch) => (b: FuzzyMatch) =>
   a.start < b.end && b.start < a.end;
 
-export const secretsInText = (text: string): FuzzyMatch[] =>
-  letIn(
-    regExpLocations(urlSpanPattern, text),
-    (urls) =>
-      regExpLocations(tokenPattern, text).filter((match) =>
-        !urls.some(overlaps(match)) &&
-        !touchesNonAsciiWord(text, match) &&
-        looksLikeSecret(text.slice(match.start, match.end))
-      ),
+export const secretsInText = (text: string): FuzzyMatch[] => {
+  const urls = regExpLocations(urlSpanPattern, text);
+  return regExpLocations(tokenPattern, text).filter((match) =>
+    !urls.some(overlaps(match)) &&
+    !touchesNonAsciiWord(text, match) &&
+    looksLikeSecret(text.slice(match.start, match.end))
   );
+};
 
 export const redactSecrets =
   (replacer: (secret: string) => string) => (text: string): string =>
