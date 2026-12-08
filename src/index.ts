@@ -100,47 +100,35 @@ export const prefixesWithSuffix = (pattern: RegExp, input: string): string[] =>
 export const suffixesWithPrefix = (regex: RegExp, input: string): string[] =>
   regExpLocations(regex, input).map(({ end }) => input.slice(end));
 
-export const majority =
-  (equivalence: (str: string) => string) => (elements: string[]): string => {
+const countBy =
+  (equivalence: (str: string) => string) => (elements: string[]) => {
     const counts: Record<string, number> = {};
-    const original: Record<string, string> = {};
     for (const element of elements) {
       const key = equivalence(element);
-      original[key] = element;
       counts[key] = (counts[key] || 0) + 1;
     }
-    return max(([, count]: [string, number]) => count)(
-      Object.entries(counts),
-    )[0];
+    return counts;
   };
+
+export const majority =
+  (equivalence: (str: string) => string) => (elements: string[]): string =>
+    max(([, count]: [string, number]) => count)(
+      Object.entries(countBy(equivalence)(elements)),
+    )[0];
 
 export const appearMoreThan =
   (n: number, equivalence: (str: string) => string) =>
-  (elements: string[]): string[] => {
-    const counts: Record<string, number> = {};
-    const original: Record<string, string> = {};
-    for (const element of elements) {
-      const key = equivalence(element);
-      original[key] = element;
-      counts[key] = (counts[key] || 0) + 1;
-    }
-    return sort(
-      Object.entries(counts)
+  (elements: string[]): string[] =>
+    sort(
+      Object.entries(countBy(equivalence)(elements))
         .filter(([, count]) => count > n)
         .map(([x]) => x),
     );
-  };
 
 export const topByCount =
   (n: number, equivalence: (str: string) => string) =>
   (elements: string[]): string[] => {
-    const counts: Record<string, number> = {};
-    const original: Record<string, string> = {};
-    for (const element of elements) {
-      const key = equivalence(element);
-      original[key] = element;
-      counts[key] = (counts[key] || 0) + 1;
-    }
+    const counts = countBy(equivalence)(elements);
     const values = pipe(Object.values<number>, sort<number>, take<number>(n))(
       counts,
     );
