@@ -4,6 +4,6 @@
   "license": "MIT",
   "exports": "./src/index.ts",
   "imports": {
-    "gamla": "npm:gamla@124.0.0"
+    "gamla": "npm:gamla@135.0.0"
   }
 }
